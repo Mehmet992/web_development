@@ -63,6 +63,69 @@ export function buildCoverUrl(coverId?: number, size: 'S' | 'M' | 'L' = 'M'): st
   return `${COVERS_BASE_URL}/b/id/${coverId}-${size}.jpg`;
 }
 
+export const FEATURED_BOOKS: BookSearchResult[] = [
+  {
+    openLibraryKey: '/works/OL893414W',
+    title: 'Dune',
+    author: 'Frank Herbert',
+    publishYear: 1965,
+    totalPages: 605,
+    coverUrl: buildCoverUrl(11481354, 'M'),
+    isbn: '',
+    suggestedCategory: 'Bilim Kurgu',
+  },
+  {
+    openLibraryKey: '/works/OL1168083W',
+    title: '1984',
+    author: 'George Orwell',
+    publishYear: 1949,
+    totalPages: 314,
+    coverUrl: buildCoverUrl(9267242, 'M'),
+    isbn: '',
+    suggestedCategory: 'Bilim Kurgu',
+  },
+  {
+    openLibraryKey: '/works/OL17075811W',
+    title: 'Sapiens',
+    author: 'Yuval Noah Harari',
+    publishYear: 2011,
+    totalPages: 456,
+    coverUrl: buildCoverUrl(8634250, 'M'),
+    isbn: '',
+    suggestedCategory: 'Tarih',
+  },
+  {
+    openLibraryKey: '/works/OL796465W',
+    title: 'Simyacı',
+    author: 'Paulo Coelho',
+    publishYear: 1988,
+    totalPages: 197,
+    coverUrl: buildCoverUrl(7414780, 'M'),
+    isbn: '',
+    suggestedCategory: 'Roman',
+  },
+  {
+    openLibraryKey: '/works/OL17618370W',
+    title: 'Clean Code',
+    author: 'Robert C. Martin',
+    publishYear: 2008,
+    totalPages: 444,
+    coverUrl: buildCoverUrl(8065615, 'M'),
+    isbn: '',
+    suggestedCategory: 'Yazılım & Teknoloji',
+  },
+  {
+    openLibraryKey: '/works/OL166894W',
+    title: 'Suç ve Ceza',
+    author: 'Fyodor Dostoyevski',
+    publishYear: 1866,
+    totalPages: 520,
+    coverUrl: buildCoverUrl(9411873, 'M'),
+    isbn: '',
+    suggestedCategory: 'Roman',
+  },
+];
+
 function inferCategory(subjects?: string[]): string {
   if (!subjects || subjects.length === 0) return 'Roman';
 
@@ -168,8 +231,7 @@ export async function searchBooks(
       params: {
         q: normalizedQuery,
         limit: 12,
-        fields:
-          'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,isbn,subject',
+        fields: 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject',
       },
     });
 

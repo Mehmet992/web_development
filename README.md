@@ -12,17 +12,22 @@ React, TypeScript ve Tailwind CSS ile geliştirilmiş; **Open Library API** ente
 ### Karanlık Tema
 ![BookShelf — Karanlık Tema](./screenshots/bookshelf-dark.png)
 
+### Etkileşimli Kitaplık Rafı (`/raf`)
+![BookShelf — Kitaplık Rafı](./screenshots/bookshelf-shelf.png)
+
 ---
 
 ## Özellikler
 
-- **Open Library API Entegrasyonu:** Kitap adı, yazar veya ISBN ile anlık arama yapıp kapak görseli, yayın yılı ve sayfa bilgileriyle tek tıkla kütüphaneye ekleme.
+- **Open Library API Entegrasyonu:** Önerilen kitaplar ve kitap adı, yazar veya ISBN ile anlık arama; kapak görseli, yayın yılı ve sayfa bilgileriyle tek tıkla rafa ekleme.
 - **Rate Limiting & Önbellekleme:** Debounce, `AbortController` ile yarım kalan istek iptali, dakikalık kayan pencere (sliding window) istek sınırı, HTTP `429 Retry-After` soğutma desteği ve 5 dakikalık TTL önbellek.
 - **Tam CRUD İşlemleri:**
-  - **Ekle (Create):** Open Library aramasından tek tıkla veya manuel form ile yeni kitap ekleme.
-  - **Listele (Read):** Kapaklı kart ızgarası, canlı arama, okuma durumu sekmeleri (`Okunacak`, `Okunuyor`, `Tamamlandı`), kategori filtresi ve özet okuma istatistikleri.
-  - **Güncelle (Update):** Kart üzerinden hızlı sayfa ilerlemesi (`+10 sayfa` / satır içi giriş), tek tıkla durum ve yıldız puanı değiştirme veya detaylı düzenleme modalı.
+  - **Ekle (Create):** Open Library aramasından tek tıkla veya regex/sınır kontrollü manuel form ile yeni kitap ekleme.
+  - **Listele (Read):** Kapaklı kart ızgarası, canlı arama, okuma durumu sekmeleri (`Okunacak`, `Okunuyor`, `Tamamlandı`), favori filtresi, kategori filtresi, sıralama (`Raf Sırası`, `En Yeni`, `A–Z`, `Puan`, `İlerleme`) ve özet istatistikler.
+  - **Güncelle (Update):** Kart üzerinden hızlı sayfa ilerlemesi (`+10 sayfa` / satır içi giriş), favori ekleme, tek tıkla durum ve yıldız puanı değiştirme veya detaylı düzenleme modalı.
   - **Sil (Delete):** İki aşamalı satır içi onay ile güvenli kayıt silme.
+- **Etkileşimli Kitaplık Rafı (`/raf`):** Favori rafı ve tüm kitapların ahşap raflar üzerinde sürükle-bırak (ve yön butonları) ile sıralanabildiği etkileşimli raf görünümü.
+- **JSON Yedekleme (Dışa / İçe Aktar):** Kütüphaneyi tek tıkla `.json` olarak indirip başka bir cihazda doğrulamalı ve mükerrer korumalı şekilde geri yükleme.
 - **Kalıcı Depolama (`localStorage`):** Sürümlenmiş anahtarlar ve çalışma zamanı (runtime) şema doğrulaması ile sayfa yenilendiğinde veriler güvenle korunur.
 - **Aydınlık / Karanlık Tema:** Sistem temasını algılayan ve tercihi `localStorage`'da saklayan tema geçişi.
 - **Responsive Tasarım:** Mobil, tablet ve masaüstü ekran boyutlarına tam uyumlu arayüz.
@@ -117,20 +122,23 @@ web_development/
 │   └── favicon.svg                 # Uygulama ikonu
 ├── screenshots/
 │   ├── bookshelf-light.png         # Aydınlık tema ekran görüntüsü
-│   └── bookshelf-dark.png          # Karanlık tema ekran görüntüsü
+│   ├── bookshelf-dark.png          # Karanlık tema ekran görüntüsü
+│   └── bookshelf-shelf.png         # Etkileşimli kitaplık rafı ekran görüntüsü
 ├── src/
 │   ├── Components/
-│   │   ├── BookCard.tsx            # Kitap kartı, ilerleme çubuğu, hızlı güncelleme ve silme
+│   │   ├── BookCard.tsx            # Kitap kartı, ilerleme çubuğu, favori, hızlı güncelleme ve silme
 │   │   ├── BookCover.tsx           # Güvenli kapak görseli ve yedek yer tutucu
-│   │   ├── BookFormModal.tsx       # Manuel kitap ekleme ve düzenleme formu
+│   │   ├── BookFormModal.tsx       # Regex/sınır kontrollü kitap ekleme ve düzenleme formu
 │   │   ├── BookList.tsx            # Responsive ızgara liste ve boş durumlar
-│   │   ├── BookSearchModal.tsx     # Open Library canlı arama ve kota göstergesi
-│   │   ├── FilterBar.tsx           # Kütüphane içi arama, durum sekmeleri ve kategori filtresi
-│   │   ├── Navbar.tsx              # Üst gezinme çubuğu ve tema düğmesi
+│   │   ├── BookSearchModal.tsx     # Open Library canlı arama ve önerilen kitaplar
+│   │   ├── FilterBar.tsx           # Arama, durum/favori/kategori filtresi, sıralama ve JSON aktarımı
+│   │   ├── Footer.tsx              # Alt bilgi, gezinme ve yedekleme kısayolları
+│   │   ├── Navbar.tsx              # Üst gezinme çubuğu, sayfa geçişleri ve tema düğmesi
 │   │   ├── StatsBar.tsx            # Okuma istatistik kartları
 │   │   └── Toast.tsx               # İşlem geri bildirim bildirimleri
 │   ├── Pages/
-│   │   └── HomePage.tsx            # Ana sayfa düzeni ve uygulama akışı
+│   │   ├── HomePage.tsx            # Kütüphanem ana sayfası
+│   │   └── ShelfPage.tsx           # Etkileşimli sürükle-bırak kitaplık rafı ve favori rafı
 │   ├── Interfaces/
 │   │   └── Book.ts                 # TypeScript veri modelleri ve API sözleşmeleri
 │   ├── hooks/

@@ -7,6 +7,7 @@ interface BookListProps {
   totalCount: number;
   onEdit: (book: Book) => void;
   onUpdate: (id: string, updates: BookUpdateInput) => void;
+  onToggleFavorite: (id: string) => void;
   onDelete: (id: string) => void;
   onOpenSearch: () => void;
   onOpenManualAdd: () => void;
@@ -18,6 +19,7 @@ export function BookList({
   totalCount,
   onEdit,
   onUpdate,
+  onToggleFavorite,
   onDelete,
   onOpenSearch,
   onOpenManualAdd,
@@ -89,6 +91,7 @@ export function BookList({
             book={book}
             onEdit={onEdit}
             onUpdate={onUpdate}
+            onToggleFavorite={onToggleFavorite}
             onDelete={onDelete}
           />
         ))}

@@ -2,12 +2,19 @@ import { Star, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   BOOK_CATEGORIES,
+  MAX_BOOK_PAGES,
+  MIN_PUBLISH_YEAR,
   READING_STATUS_LABELS,
   type Book,
   type BookCreateInput,
   type ReadingStatus,
 } from '../Interfaces/Book';
 import { BookCover } from './BookCover';
+
+const YEAR_INPUT_REGEX = /^\d{0,4}$/;
+const FULL_YEAR_REGEX = /^\d{4}$/;
+const PAGE_INPUT_REGEX = /^\d{0,5}$/;
+const MAX_PUBLISH_YEAR = new Date().getFullYear() + 1;
 
 interface BookFormModalProps {
   isOpen: boolean;
@@ -97,6 +104,7 @@ interface BookFormDialogProps {
 function BookFormDialog({ editingBook, onClose, onSubmit }: BookFormDialogProps) {
   const [values, setValues] = useState<FormValues>(() => createInitialValues(editingBook));
   const [error, setError] = useState<string | null>(null);
+  const [coverLoadFailed, setCoverLoadFailed] = useState(false);
 
   const isEditing = editingBook !== null;
 
@@ -122,6 +130,22 @@ function BookFormDialog({ editingBook, onClose, onSubmit }: BookFormDialogProps)
     });
   };
 
+  const handleYearChange = (raw: string) => {
+    if (!YEAR_INPUT_REGEX.test(raw)) return;
+    setValues((prev) => ({ ...prev, publishYear: raw }));
+  };
+
+  const handlePageChange = (field: 'totalPages' | 'currentPage', raw: string) => {
+    if (!PAGE_INPUT_REGEX.test(raw)) return;
+    if (raw !== '' && Number.parseInt(raw, 10) > MAX_BOOK_PAGES) return;
+    setValues((prev) => ({ ...prev, [field]: raw }));
+  };
+
+  const handleCoverUrlChange = (raw: string) => {
+    setCoverLoadFailed(false);
+    setValues((prev) => ({ ...prev, coverUrl: raw }));
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -136,22 +160,38 @@ function BookFormDialog({ editingBook, onClose, onSubmit }: BookFormDialogProps)
       return;
     }
 
+    const rawYear = values.publishYear.trim();
+    let publishYear: number | null = null;
+    if (rawYear !== '') {
+      if (!FULL_YEAR_REGEX.test(rawYear)) {
+        setError(`Yayın yılı 4 haneli olmalıdır (${MIN_PUBLISH_YEAR}–${MAX_PUBLISH_YEAR}).`);
+        return;
+      }
+      const parsedYear = Number.parseInt(rawYear, 10);
+      if (parsedYear < MIN_PUBLISH_YEAR || parsedYear > MAX_PUBLISH_YEAR) {
+        setError(`Yayın yılı ${MIN_PUBLISH_YEAR} ile ${MAX_PUBLISH_YEAR} arasında olmalıdır.`);
+        return;
+      }
+      publishYear = parsedYear;
+    }
+
     const totalPages = values.totalPages.trim() ? Number.parseInt(values.totalPages, 10) : 0;
     const currentPage = values.currentPage.trim() ? Number.parseInt(values.currentPage, 10) : 0;
-    const publishYear = values.publishYear.trim() ? Number.parseInt(values.publishYear, 10) : null;
 
-    if (Number.isNaN(totalPages) || totalPages < 0 || Number.isNaN(currentPage) || currentPage < 0) {
-      setError('Sayfa sayıları sıfır veya pozitif tam sayı olmalıdır.');
+    if (
+      Number.isNaN(totalPages) ||
+      totalPages < 0 ||
+      totalPages > MAX_BOOK_PAGES ||
+      Number.isNaN(currentPage) ||
+      currentPage < 0 ||
+      currentPage > MAX_BOOK_PAGES
+    ) {
+      setError(`Sayfa sayısı 0 ile ${MAX_BOOK_PAGES.toLocaleString('tr-TR')} arasında olmalıdır.`);
       return;
     }
 
     if (totalPages > 0 && currentPage > totalPages) {
       setError('Okunan sayfa sayısı toplam sayfa sayısından büyük olamaz.');
-      return;
-    }
-
-    if (publishYear !== null && (Number.isNaN(publishYear) || publishYear < 1000 || publishYear > 2100)) {
-      setError('Yayın yılı geçerli bir yıl olmalıdır.');
       return;
     }
 
@@ -285,11 +325,12 @@ function BookFormDialog({ editingBook, onClose, onSubmit }: BookFormDialogProps)
               </label>
               <input
                 id="book-year"
-                type="number"
-                min={1000}
-                max={2100}
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                pattern="\d{4}"
                 value={values.publishYear}
-                onChange={(e) => setValues((prev) => ({ ...prev, publishYear: e.target.value }))}
+                onChange={(e) => handleYearChange(e.target.value)}
                 placeholder="Örn. 1988"
                 className={inputClass}
               />
@@ -301,11 +342,12 @@ function BookFormDialog({ editingBook, onClose, onSubmit }: BookFormDialogProps)
               </label>
               <input
                 id="book-total-pages"
-                type="number"
-                min={0}
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
                 value={values.totalPages}
-                onChange={(e) => setValues((prev) => ({ ...prev, totalPages: e.target.value }))}
-                placeholder="Örn. 208"
+                onChange={(e) => handlePageChange('totalPages', e.target.value)}
+                placeholder="Örn. 208 (en fazla 20.000)"
                 className={inputClass}
               />
             </div>
@@ -316,10 +358,11 @@ function BookFormDialog({ editingBook, onClose, onSubmit }: BookFormDialogProps)
               </label>
               <input
                 id="book-current-pages"
-                type="number"
-                min={0}
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
                 value={values.currentPage}
-                onChange={(e) => setValues((prev) => ({ ...prev, currentPage: e.target.value }))}
+                onChange={(e) => handlePageChange('currentPage', e.target.value)}
                 placeholder="Örn. 64"
                 className={inputClass}
               />
@@ -367,23 +410,37 @@ function BookFormDialog({ editingBook, onClose, onSubmit }: BookFormDialogProps)
             </div>
           </div>
 
-          <div className="flex items-start gap-4">
-            <div className="flex-1">
-              <label htmlFor="book-cover-url" className={labelClass}>
-                Kapak Görseli Bağlantısı (Opsiyonel)
-              </label>
-              <input
-                id="book-cover-url"
-                type="url"
-                value={values.coverUrl}
-                onChange={(e) => setValues((prev) => ({ ...prev, coverUrl: e.target.value }))}
-                placeholder="https://covers.openlibrary.org/..."
-                className={inputClass}
-              />
+          <div>
+            <div className="flex items-start gap-4">
+              <div className="flex-1">
+                <label htmlFor="book-cover-url" className={labelClass}>
+                  Kapak Görseli Bağlantısı (Opsiyonel)
+                </label>
+                <input
+                  id="book-cover-url"
+                  type="url"
+                  value={values.coverUrl}
+                  onChange={(e) => handleCoverUrlChange(e.target.value)}
+                  placeholder="https://covers.openlibrary.org/b/id/...-M.jpg"
+                  className={inputClass}
+                />
+              </div>
+              <div className="pt-5">
+                <BookCover
+                  src={values.coverUrl}
+                  title={values.title || 'Kitap'}
+                  size="sm"
+                  onImageError={setCoverLoadFailed}
+                />
+              </div>
             </div>
-            <div className="pt-5">
-              <BookCover src={values.coverUrl} title={values.title || 'Kitap'} size="sm" />
-            </div>
+            {coverLoadFailed && values.coverUrl.trim().length > 0 && (
+              <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">
+                Bu bağlantı doğrudan bir görsel dosyası değil veya yüklenemedi. Görsele sağ tıklayıp
+                &ldquo;Resim adresini kopyala&rdquo; seçeneğiyle doğrudan resim bağlantısı
+                ekleyebilirsin.
+              </p>
+            )}
           </div>
 
           <div>

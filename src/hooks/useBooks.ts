@@ -13,14 +13,22 @@ export interface BookStats {
   toRead: number;
   reading: number;
   completed: number;
+  favorites: number;
   totalPagesRead: number;
   averageRating: number;
+}
+
+export interface ImportSummary {
+  added: number;
+  skipped: number;
 }
 
 const DEFAULT_FILTER: BookFilter = {
   query: '',
   status: 'all',
   category: 'all',
+  favoritesOnly: false,
+  sortBy: 'manual',
 };
 
 const STORAGE_WARNING_MESSAGE =
@@ -36,6 +44,15 @@ function generateBookId(): string {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getProgressRatio(book: Book): number {
+  if (book.totalPages > 0) {
+    return Math.min(1, book.currentPage / book.totalPages);
+  }
+  if (book.status === 'completed') return 1;
+  if (book.status === 'reading') return 0.5;
+  return 0;
 }
 
 export function useBooks() {
@@ -75,6 +92,7 @@ export function useBooks() {
         currentPage: progress.currentPage,
         status: progress.status,
         rating: clampRating(input.rating),
+        isFavorite: Boolean(input.isFavorite),
         notes: input.notes?.trim() ?? '',
         coverUrl: input.coverUrl?.trim() ?? '',
         publishYear: input.publishYear ?? null,
@@ -129,6 +147,7 @@ export function useBooks() {
           currentPage: progress.currentPage,
           status: progress.status,
           rating: updates.rating !== undefined ? clampRating(updates.rating) : book.rating,
+          isFavorite: updates.isFavorite !== undefined ? Boolean(updates.isFavorite) : book.isFavorite,
           updatedAt: new Date().toISOString(),
         };
       });
@@ -139,10 +158,93 @@ export function useBooks() {
     [commitBooks],
   );
 
+  const toggleFavorite = useCallback(
+    (id: string): boolean => {
+      const target = booksRef.current.find((book) => book.id === id);
+      if (!target) return false;
+      return updateBook(id, { isFavorite: !target.isFavorite });
+    },
+    [updateBook],
+  );
+
   const deleteBook = useCallback(
     (id: string): void => {
       const nextBooks = booksRef.current.filter((book) => book.id !== id);
       commitBooks(nextBooks);
+    },
+    [commitBooks],
+  );
+
+  const reorderBooks = useCallback(
+    (sourceId: string, targetId: string): void => {
+      if (sourceId === targetId) return;
+
+      const list = [...booksRef.current];
+      const sourceIndex = list.findIndex((book) => book.id === sourceId);
+      const targetIndex = list.findIndex((book) => book.id === targetId);
+      if (sourceIndex === -1 || targetIndex === -1) return;
+
+      const [moved] = list.splice(sourceIndex, 1);
+      list.splice(targetIndex, 0, moved);
+      commitBooks(list);
+    },
+    [commitBooks],
+  );
+
+  const moveBookByOffset = useCallback(
+    (id: string, offset: -1 | 1): void => {
+      const list = [...booksRef.current];
+      const index = list.findIndex((book) => book.id === id);
+      if (index === -1) return;
+
+      const targetIndex = index + offset;
+      if (targetIndex < 0 || targetIndex >= list.length) return;
+
+      const [moved] = list.splice(index, 1);
+      list.splice(targetIndex, 0, moved);
+      commitBooks(list);
+    },
+    [commitBooks],
+  );
+
+  const importBooks = useCallback(
+    (incoming: Book[]): ImportSummary => {
+      const existingIds = new Set(booksRef.current.map((b) => b.id));
+      const existingKeys = new Set(
+        booksRef.current.map((b) => b.openLibraryKey).filter((k) => k.length > 0),
+      );
+      const existingSignatures = new Set(
+        booksRef.current.map(
+          (b) => `${b.title.toLocaleLowerCase('tr-TR')}::${b.author.toLocaleLowerCase('tr-TR')}`,
+        ),
+      );
+
+      const toAdd: Book[] = [];
+      let skipped = 0;
+
+      for (const item of incoming) {
+        const signature = `${item.title.toLocaleLowerCase('tr-TR')}::${item.author.toLocaleLowerCase('tr-TR')}`;
+        const isDuplicate =
+          existingIds.has(item.id) ||
+          (item.openLibraryKey.length > 0 && existingKeys.has(item.openLibraryKey)) ||
+          existingSignatures.has(signature);
+
+        if (isDuplicate) {
+          skipped += 1;
+          continue;
+        }
+
+        existingIds.add(item.id);
+        if (item.openLibraryKey) existingKeys.add(item.openLibraryKey);
+        existingSignatures.add(signature);
+        toAdd.push(item);
+      }
+
+      if (toAdd.length > 0) {
+        commitBooks([...toAdd, ...booksRef.current]);
+      }
+
+      return { added: toAdd.length, skipped };
     },
     [commitBooks],
   );
@@ -168,7 +270,11 @@ export function useBooks() {
   const filteredBooks = useMemo(() => {
     const searchTerm = filter.query.trim().toLocaleLowerCase('tr-TR');
 
-    return books.filter((book) => {
+    const matched = books.filter((book) => {
+      if (filter.favoritesOnly && !book.isFavorite) {
+        return false;
+      }
+
       if (filter.status !== 'all' && book.status !== filter.status) {
         return false;
       }
@@ -184,12 +290,39 @@ export function useBooks() {
       );
       return haystack.includes(searchTerm);
     });
+
+    if (filter.sortBy === 'manual') {
+      return matched;
+    }
+
+    const sorted = [...matched];
+    sorted.sort((a, b) => {
+      switch (filter.sortBy) {
+        case 'newest':
+          return b.createdAt.localeCompare(a.createdAt);
+        case 'title-asc':
+          return a.title.localeCompare(b.title, 'tr-TR');
+        case 'rating-desc':
+          if (b.rating !== a.rating) return b.rating - a.rating;
+          return a.title.localeCompare(b.title, 'tr-TR');
+        case 'progress-desc': {
+          const diff = getProgressRatio(b) - getProgressRatio(a);
+          if (diff !== 0) return diff;
+          return b.currentPage - a.currentPage;
+        }
+        default:
+          return 0;
+      }
+    });
+
+    return sorted;
   }, [books, filter]);
 
   const stats = useMemo<BookStats>(() => {
     let toRead = 0;
     let reading = 0;
     let completed = 0;
+    let favorites = 0;
     let totalPagesRead = 0;
     let ratingSum = 0;
     let ratedCount = 0;
@@ -199,6 +332,7 @@ export function useBooks() {
       else if (book.status === 'reading') reading += 1;
       else completed += 1;
 
+      if (book.isFavorite) favorites += 1;
       totalPagesRead += book.currentPage;
 
       if (book.rating > 0) {
@@ -212,6 +346,7 @@ export function useBooks() {
       toRead,
       reading,
       completed,
+      favorites,
       totalPagesRead,
       averageRating: ratedCount > 0 ? Number((ratingSum / ratedCount).toFixed(1)) : 0,
     };
@@ -231,7 +366,11 @@ export function useBooks() {
     storageWarning,
     addBook,
     updateBook,
+    toggleFavorite,
     deleteBook,
+    reorderBooks,
+    moveBookByOffset,
+    importBooks,
     hasOpenLibraryBook,
   };
 }

@@ -6,6 +6,7 @@ interface BookCoverProps {
   title: string;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  onImageError?: (failed: boolean) => void;
 }
 
 const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
@@ -29,7 +30,13 @@ function isSafeImageUrl(url: string): boolean {
   }
 }
 
-export function BookCover({ src = '', title, size = 'md', className = '' }: BookCoverProps) {
+export function BookCover({
+  src = '',
+  title,
+  size = 'md',
+  className = '',
+  onImageError,
+}: BookCoverProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   const cleanSrc = src.trim();
@@ -41,7 +48,11 @@ export function BookCover({ src = '', title, size = 'md', className = '' }: Book
         src={cleanSrc}
         alt={`${title} kapak görseli`}
         loading="lazy"
-        onError={() => setFailedSrc(cleanSrc)}
+        onLoad={() => onImageError?.(false)}
+        onError={() => {
+          setFailedSrc(cleanSrc);
+          onImageError?.(true);
+        }}
         className={`${SIZE_CLASSES[size]} shrink-0 object-cover bg-stone-200 dark:bg-stone-800 shadow-sm ring-1 ring-black/5 dark:ring-white/10 ${className}`}
       />
     );

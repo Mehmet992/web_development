@@ -1,5 +1,12 @@
 export type ReadingStatus = 'to-read' | 'reading' | 'completed';
 
+export type AppPage = 'home' | 'shelf';
+
+export type SortOption = 'manual' | 'newest' | 'title-asc' | 'rating-desc' | 'progress-desc';
+
+export const MAX_BOOK_PAGES = 20_000;
+export const MIN_PUBLISH_YEAR = 1000;
+
 export const BOOK_CATEGORIES = [
   'Roman',
   'Bilim Kurgu',
@@ -19,6 +26,14 @@ export const READING_STATUS_LABELS: Record<ReadingStatus, string> = {
   completed: 'Tamamlandı',
 };
 
+export const SORT_OPTION_LABELS: Record<SortOption, string> = {
+  manual: 'Raf Sırası',
+  newest: 'En Yeni Eklenen',
+  'title-asc': 'Başlık (A–Z)',
+  'rating-desc': 'En Yüksek Puan',
+  'progress-desc': 'İlerleme (%)',
+};
+
 export interface Book {
   id: string;
   title: string;
@@ -28,6 +43,7 @@ export interface Book {
   currentPage: number;
   status: ReadingStatus;
   rating: number;
+  isFavorite: boolean;
   notes: string;
   coverUrl: string;
   publishYear: number | null;
@@ -45,6 +61,7 @@ export interface BookCreateInput {
   currentPage?: number;
   status?: ReadingStatus;
   rating?: number;
+  isFavorite?: boolean;
   notes?: string;
   coverUrl?: string;
   publishYear?: number | null;
@@ -58,6 +75,8 @@ export interface BookFilter {
   query: string;
   status: ReadingStatus | 'all';
   category: string;
+  favoritesOnly: boolean;
+  sortBy: SortOption;
 }
 
 export interface OpenLibraryDoc {

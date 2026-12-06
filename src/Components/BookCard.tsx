@@ -1,6 +1,7 @@
-import { Check, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { Check, Heart, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
+  MAX_BOOK_PAGES,
   READING_STATUS_LABELS,
   type Book,
   type BookUpdateInput,
@@ -8,10 +9,13 @@ import {
 } from '../Interfaces/Book';
 import { BookCover } from './BookCover';
 
+const INLINE_PAGE_REGEX = /^\d{0,5}$/;
+
 interface BookCardProps {
   book: Book;
   onEdit: (book: Book) => void;
   onUpdate: (id: string, updates: BookUpdateInput) => void;
+  onToggleFavorite: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
@@ -30,7 +34,13 @@ const PROGRESS_BAR_STYLES: Record<ReadingStatus, string> = {
   completed: 'bg-emerald-500 dark:bg-emerald-400',
 };
 
-export function BookCard({ book, onEdit, onUpdate, onDelete }: BookCardProps) {
+export function BookCard({
+  book,
+  onEdit,
+  onUpdate,
+  onToggleFavorite,
+  onDelete,
+}: BookCardProps) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isEditingPage, setIsEditingPage] = useState(false);
   const [pageDraft, setPageDraft] = useState(String(book.currentPage));
@@ -48,17 +58,16 @@ export function BookCard({ book, onEdit, onUpdate, onDelete }: BookCardProps) {
     const parsed = Number.parseInt(pageDraft, 10);
     if (!Number.isFinite(parsed) || parsed < 0) return;
 
-    const clamped = book.totalPages > 0 ? Math.min(parsed, book.totalPages) : parsed;
+    const maxAllowed = book.totalPages > 0 ? book.totalPages : MAX_BOOK_PAGES;
+    const clamped = Math.min(parsed, maxAllowed);
     onUpdate(book.id, { currentPage: clamped });
     setIsEditingPage(false);
   };
 
   const handleQuickIncrement = () => {
     const step = 10;
-    const nextPage =
-      book.totalPages > 0
-        ? Math.min(book.totalPages, book.currentPage + step)
-        : book.currentPage + step;
+    const maxAllowed = book.totalPages > 0 ? book.totalPages : MAX_BOOK_PAGES;
+    const nextPage = Math.min(maxAllowed, book.currentPage + step);
     onUpdate(book.id, { currentPage: nextPage });
   };
 
@@ -86,6 +95,24 @@ export function BookCard({ book, onEdit, onUpdate, onDelete }: BookCardProps) {
                   {book.author}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(book.id)}
+                aria-label={
+                  book.isFavorite
+                    ? `${book.title} kitabını favorilerden çıkar`
+                    : `${book.title} kitabını favorilere ekle`
+                }
+                aria-pressed={book.isFavorite}
+                title={book.isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                className={`shrink-0 rounded-lg p-1.5 transition hover:scale-110 cursor-pointer ${
+                  book.isFavorite
+                    ? 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50'
+                    : 'text-stone-400 hover:bg-stone-100 hover:text-rose-500 dark:text-stone-500 dark:hover:bg-stone-800 dark:hover:text-rose-400'
+                }`}
+              >
+                <Heart className={`h-4 w-4 ${book.isFavorite ? 'fill-current' : ''}`} />
+              </button>
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -172,11 +199,16 @@ export function BookCard({ book, onEdit, onUpdate, onDelete }: BookCardProps) {
           {isEditingPage ? (
             <form onSubmit={handlePageSubmit} className="mt-2.5 flex items-center gap-1.5">
               <input
-                type="number"
-                min={0}
-                max={book.totalPages > 0 ? book.totalPages : undefined}
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
                 value={pageDraft}
-                onChange={(e) => setPageDraft(e.target.value)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (!INLINE_PAGE_REGEX.test(raw)) return;
+                  if (raw !== '' && Number.parseInt(raw, 10) > MAX_BOOK_PAGES) return;
+                  setPageDraft(raw);
+                }}
                 aria-label="Güncel sayfa sayısı"
                 autoFocus
                 className="w-24 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1 text-xs text-stone-900 dark:text-stone-100 focus:border-amber-500 focus:outline-none"
