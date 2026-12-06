@@ -2,7 +2,7 @@
 
 React, TypeScript ve Tailwind CSS ile geliştirilmiş; **Open Library API** entegrasyonlu, istemci tarafı **rate limiting** ve önbellekleme korumalı, `localStorage` tabanlı kişisel kütüphane ve okuma takip uygulaması.
 
-> **Canlı Yayın:** `https://bookshelf-app.<subdomain>.workers.dev` *(Cloudflare yayınından sonra kendi canlı bağlantınla güncelle)*
+> **Canlı Yayın:** [https://web-development.hacmehmet0117.workers.dev/](https://web-development.hacmehmet0117.workers.dev/)
 
 ## Ekran Görüntüleri
 
