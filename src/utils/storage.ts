@@ -6,6 +6,7 @@ import {
 } from '../Interfaces/Book';
 
 const BOOKS_STORAGE_KEY = 'bookshelf:v1:books';
+const FAVORITE_ORDER_STORAGE_KEY = 'bookshelf:v1:favorite-order';
 const THEME_STORAGE_KEY = 'bookshelf:v1:theme';
 
 const VALID_STATUSES: ReadonlySet<string> = new Set<ReadingStatus>([
@@ -148,6 +149,28 @@ export function saveBooks(books: Book[]): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+export function loadFavoriteOrder(): string[] {
+  try {
+    const raw = window.localStorage.getItem(FAVORITE_ORDER_STORAGE_KEY);
+    if (!raw) return [];
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function saveFavoriteOrder(order: string[]): void {
+  try {
+    window.localStorage.setItem(FAVORITE_ORDER_STORAGE_KEY, JSON.stringify(order));
+  } catch {
+    // Ignore storage access restrictions
   }
 }
 

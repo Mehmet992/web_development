@@ -6,9 +6,13 @@ import { BookDetailModal } from '../Components/BookDetailModal';
 
 interface ShelfPageProps {
   books: Book[];
+  favoriteBooks: Book[];
   onSwapBooks: (sourceId: string, targetId: string) => void;
   onInsertBookAt: (sourceId: string, targetId: string, position: 'before' | 'after') => void;
   onMoveOffset: (id: string, offset: -1 | 1) => void;
+  onSwapFavorites: (sourceId: string, targetId: string) => void;
+  onInsertFavoriteAt: (sourceId: string, targetId: string, position: 'before' | 'after') => void;
+  onMoveFavoriteOffset: (id: string, offset: -1 | 1) => void;
   onToggleFavorite: (id: string) => void;
   onSetFavorite: (id: string, isFavorite: boolean) => void;
   onEdit: (book: Book) => void;
@@ -16,10 +20,17 @@ interface ShelfPageProps {
   onOpenManualAdd: () => void;
 }
 
+type ShelfZone = 'favorites' | 'all';
 type DropIntent = 'before' | 'swap' | 'after';
+
+interface DragState {
+  bookId: string;
+  sourceZone: ShelfZone;
+}
 
 interface DropTargetState {
   bookId: string;
+  zone: ShelfZone;
   intent: DropIntent;
 }
 
@@ -51,21 +62,24 @@ function resolveDropIntent(event: DragEvent<HTMLElement>): DropIntent {
 
 export function ShelfPage({
   books,
+  favoriteBooks,
   onSwapBooks,
   onInsertBookAt,
   onMoveOffset,
+  onSwapFavorites,
+  onInsertFavoriteAt,
+  onMoveFavoriteOffset,
   onToggleFavorite,
   onSetFavorite,
   onEdit,
   onOpenSearch,
   onOpenManualAdd,
 }: ShelfPageProps) {
-  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragState, setDragState] = useState<DragState | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTargetState | null>(null);
   const [isOverFavoriteShelf, setIsOverFavoriteShelf] = useState(false);
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
 
-  const favoriteBooks = useMemo(() => books.filter((book) => book.isFavorite), [books]);
   const shelfRows = useMemo(() => chunkBooks(books, BOOKS_PER_SHELF), [books]);
   const selectedBook = useMemo(
     () => books.find((book) => book.id === selectedBookId) ?? null,
@@ -73,12 +87,13 @@ export function ShelfPage({
   );
 
   const clearDragState = () => {
-    setDraggedId(null);
+    setDragState(null);
     setDropTarget(null);
     setIsOverFavoriteShelf(false);
   };
 
   const handleFavoriteShelfDragOver = (event: DragEvent<HTMLElement>) => {
+    if (dragState?.sourceZone === 'favorites') return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
     if (!isOverFavoriteShelf) {
@@ -96,8 +111,9 @@ export function ShelfPage({
   };
 
   const handleFavoriteShelfDrop = (event: DragEvent<HTMLElement>) => {
+    if (dragState?.sourceZone === 'favorites') return;
     event.preventDefault();
-    const sourceId = draggedId || event.dataTransfer.getData('text/plain');
+    const sourceId = dragState?.bookId || event.dataTransfer.getData('text/plain');
     if (sourceId) {
       onSetFavorite(sourceId, true);
     }
@@ -147,12 +163,12 @@ export function ShelfPage({
           Kitaplık Rafı
         </h1>
         <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-          Kitapları bir kitabın üzerine bırakarak yer değiştirebilir, iki kitabın arasına bırakarak
-          sırayı kaydırabilir veya favori rafına sürükleyebilirsin.
+          Favori rafını ve tüm raflarını birbirinden bağımsız olarak sürükle-bırak ile
+          düzenleyebilir, alt raflardan bir kitabı favori rafına sürükleyebilirsin.
         </p>
       </div>
 
-      {/* Favori Rafı (Drop Target) */}
+      {/* Favori Rafı (Bağımsız Sıralama + Alt Raflardan Drop Target) */}
       <section aria-label="Favori rafı" className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300">
@@ -192,27 +208,139 @@ export function ShelfPage({
             </p>
           ) : (
             <>
-              <div className="flex items-end gap-4 sm:gap-6 overflow-x-auto pb-3 pt-4">
-                {favoriteBooks.map((book) => (
-                  <button
-                    key={book.id}
-                    type="button"
-                    onClick={() => setSelectedBookId(book.id)}
-                    className="group relative shrink-0 flex flex-col items-center focus:outline-none cursor-pointer"
-                  >
-                    <div className="relative transition-all duration-300 ease-out group-hover:-translate-y-3.5 group-hover:-rotate-1 group-hover:drop-shadow-xl">
-                      <BookCover src={book.coverUrl} title={book.title} size="lg" />
-                      <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white shadow-sm">
-                        <Heart className="h-3 w-3 fill-current" />
-                      </span>
+              <div className="flex items-end gap-4 sm:gap-6 overflow-x-auto pb-3 pt-2">
+                {favoriteBooks.map((book, favIndex) => {
+                  const isDragging =
+                    dragState?.sourceZone === 'favorites' && dragState.bookId === book.id;
+                  const isTarget =
+                    dragState?.sourceZone === 'favorites' &&
+                    dropTarget?.zone === 'favorites' &&
+                    dropTarget.bookId === book.id &&
+                    dragState.bookId !== book.id;
+                  const dropIntent = isTarget ? dropTarget.intent : null;
+
+                  return (
+                    <div
+                      key={book.id}
+                      draggable
+                      onDragStart={(event) => {
+                        setDragState({ bookId: book.id, sourceZone: 'favorites' });
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', book.id);
+                      }}
+                      onDragOver={(event) => {
+                        if (dragState?.sourceZone !== 'favorites') return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        event.dataTransfer.dropEffect = 'move';
+                        if (dragState.bookId === book.id) return;
+
+                        const intent = resolveDropIntent(event);
+                        if (
+                          dropTarget?.zone !== 'favorites' ||
+                          dropTarget.bookId !== book.id ||
+                          dropTarget.intent !== intent
+                        ) {
+                          setDropTarget({ bookId: book.id, zone: 'favorites', intent });
+                        }
+                      }}
+                      onDragLeave={(event) => {
+                        const related = event.relatedTarget as Node | null;
+                        if (related && event.currentTarget.contains(related)) return;
+                        if (dropTarget?.zone === 'favorites' && dropTarget.bookId === book.id) {
+                          setDropTarget(null);
+                        }
+                      }}
+                      onDrop={(event) => {
+                        if (dragState?.sourceZone !== 'favorites') return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const sourceId = dragState.bookId;
+                        if (sourceId && sourceId !== book.id) {
+                          const intent = resolveDropIntent(event);
+                          if (intent === 'swap') {
+                            onSwapFavorites(sourceId, book.id);
+                          } else {
+                            onInsertFavoriteAt(sourceId, book.id, intent);
+                          }
+                        }
+                        clearDragState();
+                      }}
+                      onDragEnd={clearDragState}
+                      className={`group relative shrink-0 flex flex-col items-center rounded-xl p-2 transition-all duration-200 ${
+                        isDragging
+                          ? 'opacity-40 scale-95'
+                          : dropIntent === 'swap'
+                            ? 'bg-rose-100/80 dark:bg-rose-950/60 ring-2 ring-rose-500 scale-[1.03]'
+                            : ''
+                      }`}
+                    >
+                      {dropIntent === 'before' && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -left-2.5 top-4 bottom-4 w-1 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.75)]"
+                        />
+                      )}
+                      {dropIntent === 'after' && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -right-2.5 top-4 bottom-4 w-1 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.75)]"
+                        />
+                      )}
+
+                      {/* Favori içi hızlı aksiyonlar */}
+                      <div className="mb-1.5 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          disabled={favIndex <= 0}
+                          onClick={() => onMoveFavoriteOffset(book.id, -1)}
+                          aria-label={`${book.title} favori rafında sola kaydır`}
+                          title="Sola kaydır"
+                          className="rounded-md p-1 text-stone-500 hover:bg-white hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavorite(book.id)}
+                          aria-label={`${book.title} favorilerden çıkar`}
+                          title="Favorilerden çıkar"
+                          className="rounded-md p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition cursor-pointer"
+                        >
+                          <Heart className="h-3.5 w-3.5 fill-current" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={favIndex >= favoriteBooks.length - 1}
+                          onClick={() => onMoveFavoriteOffset(book.id, 1)}
+                          aria-label={`${book.title} favori rafında sağa kaydır`}
+                          title="Sağa kaydır"
+                          className="rounded-md p-1 text-stone-500 hover:bg-white hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBookId(book.id)}
+                        className="relative flex flex-col items-center focus:outline-none cursor-grab active:cursor-grabbing"
+                      >
+                        <div className="relative transition-all duration-300 ease-out group-hover:-translate-y-3 group-hover:-rotate-1 group-hover:drop-shadow-xl">
+                          <BookCover src={book.coverUrl} title={book.title} size="lg" />
+                          <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white shadow-sm">
+                            <Heart className="h-3 w-3 fill-current" />
+                          </span>
+                        </div>
+                        <span className="mt-2 max-w-24 truncate text-[11px] font-semibold text-stone-700 dark:text-stone-300">
+                          {book.title}
+                        </span>
+                      </button>
                     </div>
-                    <span className="mt-2 max-w-24 truncate text-[11px] font-semibold text-stone-700 dark:text-stone-300">
-                      {book.title}
-                    </span>
-                  </button>
-                ))}
+                  );
+                })}
               </div>
-              {/* Raf tablası (Aydınlık: sıcak ahşap, Karanlık: koyu antrasit raf) */}
+
               <div className="relative -mx-5 sm:-mx-7">
                 <div className="h-3.5 bg-gradient-to-b from-amber-700 via-amber-800 to-amber-950 dark:from-stone-700/90 dark:via-stone-800 dark:to-stone-900 border-t border-amber-600/50 dark:border-stone-600/50 shadow-sm" />
                 <div className="h-1.5 bg-gradient-to-b from-black/15 to-transparent dark:from-black/50" />
@@ -222,7 +350,7 @@ export function ShelfPage({
         </div>
       </section>
 
-      {/* Tüm Kitaplık Rafları (Araya Bırak / Yer Değiştir) */}
+      {/* Tüm Kitaplık Rafları (Bağımsız Araya Bırak / Yer Değiştir) */}
       <section aria-label="Tüm kitaplık rafları" className="space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300">
@@ -242,8 +370,13 @@ export function ShelfPage({
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-5 items-end pb-3 pt-2">
                 {row.map((book) => {
                   const globalIndex = books.findIndex((b) => b.id === book.id);
-                  const isDragging = draggedId === book.id;
-                  const isTarget = dropTarget?.bookId === book.id && draggedId !== book.id;
+                  const isDragging =
+                    dragState?.sourceZone === 'all' && dragState.bookId === book.id;
+                  const isTarget =
+                    dragState?.sourceZone === 'all' &&
+                    dropTarget?.zone === 'all' &&
+                    dropTarget.bookId === book.id &&
+                    dragState.bookId !== book.id;
                   const dropIntent = isTarget ? dropTarget.intent : null;
                   const progress =
                     book.totalPages > 0
@@ -255,29 +388,36 @@ export function ShelfPage({
                       key={book.id}
                       draggable
                       onDragStart={(event) => {
-                        setDraggedId(book.id);
+                        setDragState({ bookId: book.id, sourceZone: 'all' });
                         event.dataTransfer.effectAllowed = 'copyMove';
                         event.dataTransfer.setData('text/plain', book.id);
                       }}
                       onDragOver={(event) => {
+                        if (dragState?.sourceZone !== 'all') return;
                         event.preventDefault();
                         event.dataTransfer.dropEffect = 'move';
-                        if (draggedId === book.id) return;
+                        if (dragState.bookId === book.id) return;
+
                         const intent = resolveDropIntent(event);
-                        if (dropTarget?.bookId !== book.id || dropTarget.intent !== intent) {
-                          setDropTarget({ bookId: book.id, intent });
+                        if (
+                          dropTarget?.zone !== 'all' ||
+                          dropTarget.bookId !== book.id ||
+                          dropTarget.intent !== intent
+                        ) {
+                          setDropTarget({ bookId: book.id, zone: 'all', intent });
                         }
                       }}
                       onDragLeave={(event) => {
                         const related = event.relatedTarget as Node | null;
                         if (related && event.currentTarget.contains(related)) return;
-                        if (dropTarget?.bookId === book.id) {
+                        if (dropTarget?.zone === 'all' && dropTarget.bookId === book.id) {
                           setDropTarget(null);
                         }
                       }}
                       onDrop={(event) => {
+                        if (dragState?.sourceZone !== 'all') return;
                         event.preventDefault();
-                        const sourceId = draggedId || event.dataTransfer.getData('text/plain');
+                        const sourceId = dragState.bookId || event.dataTransfer.getData('text/plain');
                         if (sourceId && sourceId !== book.id) {
                           const intent = resolveDropIntent(event);
                           if (intent === 'swap') {
@@ -297,7 +437,6 @@ export function ShelfPage({
                             : ''
                       }`}
                     >
-                      {/* Araya bırakma göstergesi (Sol / Sağ) */}
                       {dropIntent === 'before' && (
                         <span
                           aria-hidden="true"
@@ -311,7 +450,6 @@ export function ShelfPage({
                         />
                       )}
 
-                      {/* Hızlı aksiyonlar */}
                       <div className="mb-1.5 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                         <button
                           type="button"
@@ -352,7 +490,6 @@ export function ShelfPage({
                         </button>
                       </div>
 
-                      {/* Kitap Kapağı */}
                       <button
                         type="button"
                         onClick={() => setSelectedBookId(book.id)}
@@ -388,7 +525,6 @@ export function ShelfPage({
                 })}
               </div>
 
-              {/* Raf tablası (Aydınlık: sıcak ahşap, Karanlık: koyu antrasit raf) */}
               <div className="relative -mx-5 sm:-mx-7">
                 <div className="h-3.5 bg-gradient-to-b from-amber-700 via-amber-800 to-amber-950 dark:from-stone-700/90 dark:via-stone-800 dark:to-stone-900 border-t border-amber-600/50 dark:border-stone-600/50 shadow-sm" />
                 <div className="h-2 bg-gradient-to-b from-black/15 to-transparent dark:from-black/50" />
@@ -398,7 +534,6 @@ export function ShelfPage({
         </div>
       </section>
 
-      {/* Kitap Detay Pop-up */}
       <BookDetailModal
         book={selectedBook}
         onClose={() => setSelectedBookId(null)}

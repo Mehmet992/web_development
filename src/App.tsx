@@ -24,6 +24,7 @@ function resolvePageFromPath(pathname: string): AppPage {
 export default function App() {
   const {
     books,
+    favoriteBooks,
     filteredBooks,
     filter,
     setFilter,
@@ -38,6 +39,9 @@ export default function App() {
     swapBooks,
     insertBookAt,
     moveBookByOffset,
+    swapFavorites,
+    insertFavoriteAt,
+    moveFavoriteByOffset,
     importBooks,
     hasOpenLibraryBook,
   } = useBooks();
@@ -270,9 +274,13 @@ export default function App() {
         {currentPage === 'shelf' ? (
           <ShelfPage
             books={books}
+            favoriteBooks={favoriteBooks}
             onSwapBooks={swapBooks}
             onInsertBookAt={insertBookAt}
             onMoveOffset={moveBookByOffset}
+            onSwapFavorites={swapFavorites}
+            onInsertFavoriteAt={insertFavoriteAt}
+            onMoveFavoriteOffset={moveFavoriteByOffset}
             onToggleFavorite={handleToggleFavorite}
             onSetFavorite={handleSetFavorite}
             onEdit={handleOpenEdit}

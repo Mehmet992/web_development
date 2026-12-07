@@ -6,7 +6,13 @@ import type {
   BookUpdateInput,
   ReadingStatus,
 } from '../Interfaces/Book';
-import { loadBooks, normalizeReadingProgress, saveBooks } from '../utils/storage';
+import {
+  loadBooks,
+  loadFavoriteOrder,
+  normalizeReadingProgress,
+  saveBooks,
+  saveFavoriteOrder,
+} from '../utils/storage';
 
 export interface BookStats {
   total: number;
@@ -55,18 +61,63 @@ function getProgressRatio(book: Book): number {
   return 0;
 }
 
+function syncFavoriteOrder(currentOrder: string[], bookList: Book[]): string[] {
+  const favoriteIdSet = new Set(bookList.filter((b) => b.isFavorite).map((b) => b.id));
+  const seen = new Set<string>();
+  const nextOrder: string[] = [];
+
+  for (const id of currentOrder) {
+    if (favoriteIdSet.has(id) && !seen.has(id)) {
+      seen.add(id);
+      nextOrder.push(id);
+    }
+  }
+
+  for (const book of bookList) {
+    if (book.isFavorite && !seen.has(book.id)) {
+      seen.add(book.id);
+      nextOrder.push(book.id);
+    }
+  }
+
+  return nextOrder;
+}
+
 export function useBooks() {
   const [books, setBooks] = useState<Book[]>(() => loadBooks());
+  const [favoriteOrder, setFavoriteOrder] = useState<string[]>(() =>
+    syncFavoriteOrder(loadFavoriteOrder(), loadBooks()),
+  );
   const [filter, setFilter] = useState<BookFilter>(DEFAULT_FILTER);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
-  const booksRef = useRef<Book[]>(books);
 
-  const commitBooks = useCallback((nextBooks: Book[]) => {
-    booksRef.current = nextBooks;
-    setBooks(nextBooks);
-    const saved = saveBooks(nextBooks);
-    setStorageWarning(saved ? null : STORAGE_WARNING_MESSAGE);
+  const booksRef = useRef<Book[]>(books);
+  const favoriteOrderRef = useRef<string[]>(favoriteOrder);
+
+  const commitFavoriteOrder = useCallback((nextOrder: string[]) => {
+    favoriteOrderRef.current = nextOrder;
+    setFavoriteOrder(nextOrder);
+    saveFavoriteOrder(nextOrder);
   }, []);
+
+  const commitBooks = useCallback(
+    (nextBooks: Book[]) => {
+      booksRef.current = nextBooks;
+      setBooks(nextBooks);
+      const saved = saveBooks(nextBooks);
+      setStorageWarning(saved ? null : STORAGE_WARNING_MESSAGE);
+
+      const syncedOrder = syncFavoriteOrder(favoriteOrderRef.current, nextBooks);
+      const orderChanged =
+        syncedOrder.length !== favoriteOrderRef.current.length ||
+        syncedOrder.some((id, idx) => id !== favoriteOrderRef.current[idx]);
+
+      if (orderChanged) {
+        commitFavoriteOrder(syncedOrder);
+      }
+    },
+    [commitFavoriteOrder],
+  );
 
   const addBook = useCallback(
     (input: BookCreateInput): Book | null => {
@@ -147,7 +198,8 @@ export function useBooks() {
           currentPage: progress.currentPage,
           status: progress.status,
           rating: updates.rating !== undefined ? clampRating(updates.rating) : book.rating,
-          isFavorite: updates.isFavorite !== undefined ? Boolean(updates.isFavorite) : book.isFavorite,
+          isFavorite:
+            updates.isFavorite !== undefined ? Boolean(updates.isFavorite) : book.isFavorite,
           updatedAt: new Date().toISOString(),
         };
       });
@@ -236,6 +288,58 @@ export function useBooks() {
     [commitBooks],
   );
 
+  const swapFavorites = useCallback(
+    (sourceId: string, targetId: string): void => {
+      if (sourceId === targetId) return;
+
+      const order = [...favoriteOrderRef.current];
+      const sourceIndex = order.indexOf(sourceId);
+      const targetIndex = order.indexOf(targetId);
+      if (sourceIndex === -1 || targetIndex === -1) return;
+
+      const temp = order[sourceIndex];
+      order[sourceIndex] = order[targetIndex];
+      order[targetIndex] = temp;
+      commitFavoriteOrder(order);
+    },
+    [commitFavoriteOrder],
+  );
+
+  const insertFavoriteAt = useCallback(
+    (sourceId: string, targetId: string, position: 'before' | 'after'): void => {
+      if (sourceId === targetId) return;
+
+      const order = [...favoriteOrderRef.current];
+      const sourceIndex = order.indexOf(sourceId);
+      if (sourceIndex === -1) return;
+
+      const [moved] = order.splice(sourceIndex, 1);
+      const newTargetIndex = order.indexOf(targetId);
+      if (newTargetIndex === -1) return;
+
+      const insertIndex = position === 'before' ? newTargetIndex : newTargetIndex + 1;
+      order.splice(insertIndex, 0, moved);
+      commitFavoriteOrder(order);
+    },
+    [commitFavoriteOrder],
+  );
+
+  const moveFavoriteByOffset = useCallback(
+    (id: string, offset: -1 | 1): void => {
+      const order = [...favoriteOrderRef.current];
+      const index = order.indexOf(id);
+      if (index === -1) return;
+
+      const targetIndex = index + offset;
+      if (targetIndex < 0 || targetIndex >= order.length) return;
+
+      const [moved] = order.splice(index, 1);
+      order.splice(targetIndex, 0, moved);
+      commitFavoriteOrder(order);
+    },
+    [commitFavoriteOrder],
+  );
+
   const importBooks = useCallback(
     (incoming: Book[]): ImportSummary => {
       const existingIds = new Set(booksRef.current.map((b) => b.id));
@@ -277,6 +381,13 @@ export function useBooks() {
     },
     [commitBooks],
   );
+
+  const favoriteBooks = useMemo(() => {
+    const bookMap = new Map(books.map((book) => [book.id, book]));
+    return favoriteOrder
+      .map((id) => bookMap.get(id))
+      .filter((book): book is Book => book !== undefined && book.isFavorite);
+  }, [books, favoriteOrder]);
 
   const openLibraryKeySet = useMemo(() => {
     const keys = new Set<string>();
@@ -387,6 +498,7 @@ export function useBooks() {
 
   return {
     books,
+    favoriteBooks,
     filteredBooks,
     filter,
     setFilter,
@@ -401,6 +513,9 @@ export function useBooks() {
     swapBooks,
     insertBookAt,
     moveBookByOffset,
+    swapFavorites,
+    insertFavoriteAt,
+    moveFavoriteByOffset,
     importBooks,
     hasOpenLibraryBook,
   };
