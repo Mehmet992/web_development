@@ -1,4 +1,4 @@
-import { BookOpen, Download, ExternalLink, Library, ShieldCheck, Upload } from 'lucide-react';
+import { BookOpen, Download, ExternalLink, Library, Upload } from 'lucide-react';
 import type { AppPage } from '../Interfaces/Book';
 
 interface FooterProps {
@@ -24,32 +24,19 @@ export function Footer({
     <footer className="mt-12 border-t border-stone-200/80 dark:border-stone-800/80 bg-white/80 dark:bg-stone-950/80">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Marka & Açıklama */}
+          {/* Marka & Açıklama (tıklanabilir değil) */}
           <div className="space-y-3">
-            <a
-              href="/"
-              onClick={(event) => {
-                event.preventDefault();
-                onNavigate('home');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="inline-flex items-center gap-2.5 group"
-            >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-600 text-white shadow-xs group-hover:bg-amber-700 transition">
+            <div className="inline-flex items-center gap-2.5 select-none">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-600 text-white shadow-xs">
                 <BookOpen className="h-4 w-4" />
               </div>
               <span className="text-base font-bold tracking-tight text-stone-900 dark:text-stone-100">
                 BookShelf
               </span>
-            </a>
+            </div>
             <p className="text-xs leading-relaxed text-stone-600 dark:text-stone-400 max-w-xs">
               Okuma alışkanlığını düzenle, ilerlemeni takip et ve kendi dijital kitaplığını oluştur.
-              Tüm kitap kayıtların cihazında güvenle saklanır.
             </p>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Hesap gerektirmez • Yerel veri saklama</span>
-            </div>
           </div>
 
           {/* Gezinme */}

@@ -33,8 +33,10 @@ export default function App() {
     addBook,
     updateBook,
     toggleFavorite,
+    setFavorite,
     deleteBook,
-    reorderBooks,
+    swapBooks,
+    insertBookAt,
     moveBookByOffset,
     importBooks,
     hasOpenLibraryBook,
@@ -136,8 +138,16 @@ export default function App() {
       const target = books.find((item) => item.id === id);
       const updated = updateBook(id, updates);
 
-      if (updated && target && updates.status === 'completed' && target.status !== 'completed') {
+      if (!updated || !target) return;
+
+      if (updates.status === 'completed' && target.status !== 'completed') {
         showToast(`"${target.title}" tamamlandı olarak işaretlendi.`, 'success');
+      } else if (
+        target.status === 'completed' &&
+        updates.status === 'reading' &&
+        updates.currentPage === 0
+      ) {
+        showToast(`"${target.title}" sıfırlandı, yeniden okumaya başlayabilirsin.`, 'info');
       }
     },
     [books, showToast, updateBook],
@@ -157,6 +167,21 @@ export default function App() {
       );
     },
     [books, showToast, toggleFavorite],
+  );
+
+  const handleSetFavorite = useCallback(
+    (id: string, isFavorite: boolean) => {
+      const target = books.find((item) => item.id === id);
+      if (!target || target.isFavorite === isFavorite) return;
+      setFavorite(id, isFavorite);
+      showToast(
+        isFavorite
+          ? `"${target.title}" favori rafına eklendi.`
+          : `"${target.title}" favorilerden çıkarıldı.`,
+        'info',
+      );
+    },
+    [books, setFavorite, showToast],
   );
 
   const handleDelete = useCallback(
@@ -245,9 +270,11 @@ export default function App() {
         {currentPage === 'shelf' ? (
           <ShelfPage
             books={books}
-            onReorder={reorderBooks}
+            onSwapBooks={swapBooks}
+            onInsertBookAt={insertBookAt}
             onMoveOffset={moveBookByOffset}
             onToggleFavorite={handleToggleFavorite}
+            onSetFavorite={handleSetFavorite}
             onEdit={handleOpenEdit}
             onOpenSearch={() => setIsSearchOpen(true)}
             onOpenManualAdd={handleOpenManualAdd}

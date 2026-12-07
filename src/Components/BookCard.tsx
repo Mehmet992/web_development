@@ -1,4 +1,4 @@
-import { Check, Heart, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { Check, Heart, Pencil, Plus, RotateCcw, Star, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   MAX_BOOK_PAGES,
@@ -10,6 +10,8 @@ import {
 import { BookCover } from './BookCover';
 
 const INLINE_PAGE_REGEX = /^\d{0,5}$/;
+
+type ConfirmAction = 'delete' | 'reread' | null;
 
 interface BookCardProps {
   book: Book;
@@ -41,7 +43,7 @@ export function BookCard({
   onToggleFavorite,
   onDelete,
 }: BookCardProps) {
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [isEditingPage, setIsEditingPage] = useState(false);
   const [pageDraft, setPageDraft] = useState(String(book.currentPage));
 
@@ -60,7 +62,13 @@ export function BookCard({
 
     const maxAllowed = book.totalPages > 0 ? book.totalPages : MAX_BOOK_PAGES;
     const clamped = Math.min(parsed, maxAllowed);
-    onUpdate(book.id, { currentPage: clamped });
+
+    let nextStatus = book.status;
+    if (book.status === 'completed' && book.totalPages > 0 && clamped < book.totalPages) {
+      nextStatus = clamped === 0 ? 'to-read' : 'reading';
+    }
+
+    onUpdate(book.id, { currentPage: clamped, status: nextStatus });
     setIsEditingPage(false);
   };
 
@@ -72,7 +80,27 @@ export function BookCard({
   };
 
   const handleStatusChange = (nextStatus: ReadingStatus) => {
+    if (nextStatus === 'to-read') {
+      onUpdate(book.id, { status: 'to-read', currentPage: 0 });
+      return;
+    }
+
+    if (
+      nextStatus === 'reading' &&
+      book.status === 'completed' &&
+      book.totalPages > 0 &&
+      book.currentPage >= book.totalPages
+    ) {
+      onUpdate(book.id, { status: 'reading', currentPage: 0 });
+      return;
+    }
+
     onUpdate(book.id, { status: nextStatus });
+  };
+
+  const handleConfirmReread = () => {
+    onUpdate(book.id, { status: 'reading', currentPage: 0 });
+    setConfirmAction(null);
   };
 
   const handleRatingClick = (star: number) => {
@@ -261,8 +289,8 @@ export function BookCard({
         )}
       </div>
 
-      {/* Alt Çubuk: Puan + Düzenle / Sil */}
-      <div className="mt-4 pt-3.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2">
+      {/* Alt Çubuk: Puan + Düzenle / Tekrar Oku / Sil */}
+      <div className="mt-4 pt-3.5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-0.5" aria-label="Kitap puanı">
           {[1, 2, 3, 4, 5].map((star) => {
             const active = star <= book.rating;
@@ -287,7 +315,7 @@ export function BookCard({
           })}
         </div>
 
-        {isConfirmingDelete ? (
+        {confirmAction === 'delete' ? (
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-medium text-red-600 dark:text-red-400">Silinsin mi?</span>
             <button
@@ -299,7 +327,27 @@ export function BookCard({
             </button>
             <button
               type="button"
-              onClick={() => setIsConfirmingDelete(false)}
+              onClick={() => setConfirmAction(null)}
+              className="rounded-lg px-2 py-1 text-xs font-medium text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition cursor-pointer"
+            >
+              İptal
+            </button>
+          </div>
+        ) : confirmAction === 'reread' ? (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+              Tekrar okumak istiyor musun?
+            </span>
+            <button
+              type="button"
+              onClick={handleConfirmReread}
+              className="rounded-lg bg-amber-600 hover:bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white transition cursor-pointer"
+            >
+              Evet
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmAction(null)}
               className="rounded-lg px-2 py-1 text-xs font-medium text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition cursor-pointer"
             >
               İptal
@@ -316,10 +364,23 @@ export function BookCard({
               <Pencil className="h-3.5 w-3.5" />
               Düzenle
             </button>
+            {book.status === 'completed' && (
+              <button
+                type="button"
+                onClick={() => setConfirmAction('reread')}
+                aria-label={`${book.title} kitabını tekrar oku`}
+                title="Tekrar oku"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Tekrar Oku</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setIsConfirmingDelete(true)}
+              onClick={() => setConfirmAction('delete')}
               aria-label={`${book.title} kitabını sil`}
+              title="Kitabı sil"
               className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-stone-500 dark:text-stone-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />

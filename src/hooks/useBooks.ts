@@ -167,6 +167,15 @@ export function useBooks() {
     [updateBook],
   );
 
+  const setFavorite = useCallback(
+    (id: string, isFavorite: boolean): boolean => {
+      const target = booksRef.current.find((book) => book.id === id);
+      if (!target || target.isFavorite === isFavorite) return false;
+      return updateBook(id, { isFavorite });
+    },
+    [updateBook],
+  );
+
   const deleteBook = useCallback(
     (id: string): void => {
       const nextBooks = booksRef.current.filter((book) => book.id !== id);
@@ -175,7 +184,7 @@ export function useBooks() {
     [commitBooks],
   );
 
-  const reorderBooks = useCallback(
+  const swapBooks = useCallback(
     (sourceId: string, targetId: string): void => {
       if (sourceId === targetId) return;
 
@@ -184,8 +193,28 @@ export function useBooks() {
       const targetIndex = list.findIndex((book) => book.id === targetId);
       if (sourceIndex === -1 || targetIndex === -1) return;
 
+      const temp = list[sourceIndex];
+      list[sourceIndex] = list[targetIndex];
+      list[targetIndex] = temp;
+      commitBooks(list);
+    },
+    [commitBooks],
+  );
+
+  const insertBookAt = useCallback(
+    (sourceId: string, targetId: string, position: 'before' | 'after'): void => {
+      if (sourceId === targetId) return;
+
+      const list = [...booksRef.current];
+      const sourceIndex = list.findIndex((book) => book.id === sourceId);
+      if (sourceIndex === -1) return;
+
       const [moved] = list.splice(sourceIndex, 1);
-      list.splice(targetIndex, 0, moved);
+      const newTargetIndex = list.findIndex((book) => book.id === targetId);
+      if (newTargetIndex === -1) return;
+
+      const insertIndex = position === 'before' ? newTargetIndex : newTargetIndex + 1;
+      list.splice(insertIndex, 0, moved);
       commitBooks(list);
     },
     [commitBooks],
@@ -367,8 +396,10 @@ export function useBooks() {
     addBook,
     updateBook,
     toggleFavorite,
+    setFavorite,
     deleteBook,
-    reorderBooks,
+    swapBooks,
+    insertBookAt,
     moveBookByOffset,
     importBooks,
     hasOpenLibraryBook,
