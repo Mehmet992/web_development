@@ -6,17 +6,14 @@ React, TypeScript ve Tailwind CSS ile geliştirilmiş; **Open Library API** ente
 
 ## Ekran Görüntüleri
 
-### Kütüphanem — Aydınlık Tema
+### Aydınlık Tema
 ![BookShelf — Aydınlık Tema](./screenshots/bookshelf-light.png)
 
-### Kütüphanem — Karanlık Tema
+### Karanlık Tema
 ![BookShelf — Karanlık Tema](./screenshots/bookshelf-dark.png)
 
-### Kitaplık Rafı (`/raf`) — Aydınlık Tema
-![BookShelf — Kitaplık Rafı Aydınlık Tema](./screenshots/bookshelf-shelf-light.png)
-
-### Kitaplık Rafı (`/raf`) — Karanlık Tema
-![BookShelf — Kitaplık Rafı Karanlık Tema](./screenshots/bookshelf-shelf-dark.png)
+### Etkileşimli Kitaplık Rafı (`/raf`)
+![BookShelf — Kitaplık Rafı](./screenshots/bookshelf-shelf.png)
 
 ---
 
@@ -27,9 +24,9 @@ React, TypeScript ve Tailwind CSS ile geliştirilmiş; **Open Library API** ente
 - **Tam CRUD İşlemleri:**
   - **Ekle (Create):** Open Library aramasından tek tıkla veya regex/sınır kontrollü manuel form ile yeni kitap ekleme.
   - **Listele (Read):** Kapaklı kart ızgarası, canlı arama, okuma durumu sekmeleri (`Okunacak`, `Okunuyor`, `Tamamlandı`), favori filtresi, kategori filtresi, sıralama (`Raf Sırası`, `En Yeni`, `A–Z`, `Puan`, `İlerleme`) ve özet istatistikler.
-  - **Güncelle (Update):** Kart üzerinden hızlı sayfa ilerlemesi (`+10 sayfa` / satır içi giriş), tamamlanan kitaplarda onaylı **Tekrar Oku** sıfırlaması, favori ekleme, tek tıkla durum ve yıldız puanı değiştirme veya detaylı düzenleme modalı.
+  - **Güncelle (Update):** Kart üzerinden hızlı sayfa ilerlemesi (`+10 sayfa` / satır içi giriş), favori ekleme, tek tıkla durum ve yıldız puanı değiştirme veya detaylı düzenleme modalı.
   - **Sil (Delete):** İki aşamalı satır içi onay ile güvenli kayıt silme.
-- **Etkileşimli Kitaplık Rafı (`/raf`):** Favori rafına sürükleyip bırakma, iki kitabın arasına bırakarak sırayı kaydırma, bir kitabın üzerine bırakarak yer değiştirme ve tıklayınca açılan kitap detay pop-up penceresi.
+- **Etkileşimli Kitaplık Rafı (`/raf`):** Favori rafı ve tüm kitapların ahşap raflar üzerinde sürükle-bırak (ve yön butonları) ile sıralanabildiği etkileşimli raf görünümü.
 - **JSON Yedekleme (Dışa / İçe Aktar):** Kütüphaneyi tek tıkla `.json` olarak indirip başka bir cihazda doğrulamalı ve mükerrer korumalı şekilde geri yükleme.
 - **Kalıcı Depolama (`localStorage`):** Sürümlenmiş anahtarlar ve çalışma zamanı (runtime) şema doğrulaması ile sayfa yenilendiğinde veriler güvenle korunur.
 - **Aydınlık / Karanlık Tema:** Sistem temasını algılayan ve tercihi `localStorage`'da saklayan tema geçişi.
@@ -48,7 +45,7 @@ React, TypeScript ve Tailwind CSS ile geliştirilmiş; **Open Library API** ente
 
 ```bash
 # 1. Depoyu bilgisayarına klonla
-git clone https://github.com/Mehmet992/web_development.git
+git clone https://github.com/Mehmet992/web_development
 cd web_development
 
 # 2. Ortam değişkenleri dosyasını şablondan oluştur
@@ -70,6 +67,7 @@ npm run dev       # Geliştirme sunucusunu başlatır (Vite HMR)
 npm run build     # TypeScript tip kontrolü (tsc -b) ve üretim derlemesi (dist/)
 npm run preview   # Üretim derlemesini local ortamda önizler
 npm run lint      # Oxlint ile statik kod analizi çalıştırır
+npm run deploy    # Üretim derlemesini alır ve Cloudflare'e yayınlar
 ```
 
 ---
@@ -88,7 +86,7 @@ Uygulamanın API ve rate-limiting parametreleri [`.env.example`](./.env.example)
 | `VITE_API_CACHE_TTL_MS` | `300000` | Aynı arama sorgusu için bellek içi önbellek süresi (ms) |
 | `VITE_BOOKS_API_KEY` | *(boş)* | İsteğe bağlı anahtar alanı (Open Library anahtar gerektirmez) |
 
-> **Güvenlik Notu:** `.env` dosyası `.gitignore` ile Git dışındadır. Vite projelerinde `VITE_` ön ekli değerler istemci bundle'ına dahil edilir; ileride gizli anahtar (secret) gerektiren bir üçüncü parti API eklenecekse bu anahtar istemcide değil, sunucu tarafında (backend) tutulmalıdır.
+> **Güvenlik Notu:** `.env` dosyası `.gitignore` ile Git dışındadır. Vite projelerinde `VITE_` ön ekli değerler istemci bundle'ına dahil edilir; ileride gizli anahtar (secret) gerektiren bir üçüncü parti API eklenecekse bu anahtar istemcide değil, Cloudflare Workers tarafında (`wrangler secret put`) tutulmalıdır.
 
 ---
 
@@ -99,13 +97,12 @@ web_development/
 ├── public/
 │   └── favicon.svg                 # Uygulama ikonu
 ├── screenshots/
-│   ├── bookshelf-light.png         # Kütüphanem — aydınlık tema
-│   ├── bookshelf-dark.png          # Kütüphanem — karanlık tema
-│   ├── bookshelf-shelf-light.png   # Kitaplık Rafı — aydınlık tema
-│   └── bookshelf-shelf-dark.png    # Kitaplık Rafı — karanlık tema
+│   ├── bookshelf-light.png         # Aydınlık tema ekran görüntüsü
+│   ├── bookshelf-dark.png          # Karanlık tema ekran görüntüsü
+│   └── bookshelf-shelf.png         # Etkileşimli kitaplık rafı ekran görüntüsü
 ├── src/
 │   ├── Components/
-│   │   ├── BookCard.tsx            # Kitap kartı, ilerleme çubuğu, favori, tekrar oku ve silme
+│   │   ├── BookCard.tsx            # Kitap kartı, ilerleme çubuğu, favori, hızlı güncelleme ve silme
 │   │   ├── BookCover.tsx           # Güvenli kapak görseli ve yedek yer tutucu
 │   │   ├── BookDetailModal.tsx     # Kitap detay ve favori pop-up penceresi
 │   │   ├── BookFormModal.tsx       # Regex/sınır kontrollü kitap ekleme ve düzenleme formu
@@ -122,14 +119,14 @@ web_development/
 │   ├── Interfaces/
 │   │   └── Book.ts                 # TypeScript veri modelleri ve API sözleşmeleri
 │   ├── hooks/
-│   │   ├── useBooks.ts             # CRUD state, sıralama, favori, raf sırası ve localStorage
+│   │   ├── useBooks.ts             # CRUD state, filtreleme, istatistik ve localStorage
 │   │   ├── useBookSearch.ts        # Debounced arama, AbortController ve soğutma yönetimi
 │   │   └── useTheme.ts             # Aydınlık / karanlık tema yönetimi
 │   ├── utils/
 │   │   ├── api.ts                  # Axios tabanlı Open Library API istemcisi
 │   │   ├── rateLimiter.ts          # Kayan pencere rate limiter ve TTL önbellek
-│   │   └── storage.ts              # Güvenli localStorage okuma/yazma ve JSON yedekleme
-│   ├── App.tsx                     # Uygulama kökü ve SPA yönlendirmesi
+│   │   └── storage.ts              # Güvenli localStorage okuma/yazma ve doğrulama
+│   ├── App.tsx                     # Uygulama kökü
 │   ├── main.tsx                    # React giriş noktası
 │   ├── index.css                   # Tailwind CSS v4 ve karanlık tema tanımı
 │   └── vite-env.d.ts               # Ortam değişkeni tip tanımları
@@ -137,7 +134,8 @@ web_development/
 ├── .gitignore                      # Git dışında tutulan dosya ve klasörler
 ├── index.html                      # HTML giriş dosyası
 ├── package.json                    # Bağımlılıklar ve npm script'leri
-└── vite.config.ts                  # Vite + React + Tailwind eklentileri
+├── vite.config.ts                  # Vite + React + Tailwind + Cloudflare eklentileri
+└── wrangler.jsonc                  # Cloudflare Workers Static Assets yapılandırması
 ```
 
 ---
@@ -150,6 +148,7 @@ web_development/
 - **Tailwind CSS v4** — Utility-first stil ve karanlık tema sistemi
 - **Axios** — HTTP istemcisi ve istek iptal (`AbortSignal`) yönetimi
 - **Lucide React** — Hafif ve tutarlı SVG ikon seti
+- **Cloudflare Workers Static Assets** — Küresel edge dağıtımı
 
 ## API Endpoint
 
